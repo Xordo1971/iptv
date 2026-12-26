@@ -1,7 +1,7 @@
 {
   "name": "iptv",
   "productName": "IPTV",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Reproductor IPTV para Windows y Mac: listas M3U, Xtream Codes y guía EPG",
   "main": "main.js",
   "scripts": {

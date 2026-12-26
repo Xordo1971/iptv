@@ -36,10 +36,29 @@ try {
     version: await api.version(),
     welcome: document.getElementById('listMessage').textContent,
     compat: await api.compatPrepare(${JSON.stringify(sample)}, { live: false }).then(i => ({ video: i.video, audio: i.audio, duration: i.duration, transcodeVideo: i.transcodeVideo })).catch(e => 'ERROR: ' + e.message),
+    // Reproducir de verdad (película y directo): FFmpeg tiene que aceptar todas las opciones y entregar datos.
+    stream: await (async () => {
+      const out = {};
+      for (const live of [false, true]) {
+        try {
+          const i = await api.compatPrepare(${JSON.stringify(sample)}, { live });
+          const ctl = new AbortController();
+          const res = await fetch(i.url, { signal: ctl.signal });
+          const reader = res.body.getReader();
+          let bytes = 0;
+          const t0 = Date.now();
+          while (bytes < 200000 && Date.now() - t0 < 20000) { const c = await reader.read(); if (c.done) break; bytes += c.value.length; }
+          ctl.abort();
+          out[live ? 'live' : 'vod'] = bytes >= 200000 ? 'OK ' + bytes : 'FALLO ' + bytes + ' bytes · ' + await api.compatLastError(i.token);
+        } catch (e) { out[live ? 'live' : 'vod'] = 'ERROR: ' + e.message; }
+      }
+      return out;
+    })(),
   }))()`);
   const v = r.result && r.result.value;
   console.log(JSON.stringify(v || r, null, 2));
-  ok = !!(v && v.hls && v.mpegts && v.compat && v.compat.video === 'mpeg2video' && v.compat.audio === 'ac3' && v.compat.transcodeVideo);
+  ok = !!(v && v.hls && v.mpegts && v.compat && v.compat.video === 'mpeg2video' && v.compat.audio === 'ac3' && v.compat.transcodeVideo
+    && /^OK/.test(v.stream.vod) && /^OK/.test(v.stream.live));
   ws.close();
 } catch (e) {
   console.error('Fallo en la prueba:', e.message);

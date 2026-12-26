@@ -146,17 +146,33 @@ const ffmpegPath = (() => {
 const compat = { server: null, port: 0, plans: new Map(), proc: null };
 const BROWSER_VIDEO = ['h264', 'hevc'];
 
+// El FFmpeg integrado no es la misma versión en cada sistema (Mac 6.0, Windows 6.1): solo se pasan
+// las opciones que esta copia conoce, para evitar «Error splitting the argument list: Option not found».
+let ffHelp = null;
+function ffHas(opt) {
+  if (ffHelp === null) {
+    try {
+      const r = require('child_process').spawnSync(ffmpegPath, ['-hide_banner', '-h', 'full'], { windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 15000 });
+      ffHelp = (r.stdout || '') + (r.stderr || '');
+    } catch { ffHelp = ''; }
+  }
+  if (!ffHelp) return ['-readrate', '-user_agent', '-reconnect', '-reconnect_streamed', '-rw_timeout'].includes(opt);
+  return new RegExp(`^\\s*${opt.replace(/[-]/g, '\\-')}\\b`, 'm').test(ffHelp);
+}
+function pushIf(a, opt, value) { if (ffHas(opt)) a.push(opt, value); }
+
 function ffInputArgs(url, live = true, start = 0) {
   const a = [];
   // Saltar a un punto de la película: -ss antes de -i busca en la entrada (rápido, usa peticiones Range).
   if (!live && start > 0) a.push('-ss', String(start));
   // Películas y episodios: leer a ritmo casi real. Si no, FFmpeg vuelca el archivo entero de golpe,
   // el reproductor se satura y va dando saltos (pausa / reproduce en bucle).
-  if (!live) a.push('-readrate', '1.25', '-readrate_initial_burst', '8');
+  if (!live) { pushIf(a, '-readrate', '1.25'); pushIf(a, '-readrate_initial_burst', '8'); }
   if (/^https?:/i.test(url)) {
     a.push('-user_agent', settings.userAgent || app.userAgentFallback);
-    a.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '4');
-    a.push('-rw_timeout', '15000000');
+    pushIf(a, '-reconnect', '1'); pushIf(a, '-reconnect_streamed', '1');
+    pushIf(a, '-reconnect_on_network_error', '1'); pushIf(a, '-reconnect_delay_max', '4');
+    pushIf(a, '-rw_timeout', '15000000');
   }
   a.push('-fflags', '+genpts+discardcorrupt', '-analyzeduration', '2000000', '-probesize', '2000000', '-i', url);
   return a;

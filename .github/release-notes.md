@@ -1,3 +1,7 @@
+## Novedades en 1.0.6
+
+- Mac: arreglado el error «FFmpeg: Error splitting the argument list: Option not found» al reproducir películas y episodios en modo compatible.
+
 ## Descargas
 
 | Sistema | Archivo |
