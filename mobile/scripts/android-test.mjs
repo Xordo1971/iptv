@@ -28,7 +28,28 @@ const logErr = (...a) => writeAll(2, a.join(' ') + '\n');
 fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const fail = msg => { logErr('PRUEBA ANDROID FALLIDA:', msg); try { fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d')); } catch { } process.exit(1); };
+function dumpShots() {
+  // Las capturas también van al registro (en base64), para poder verlas sin descargar nada
+  for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png')).sort()) {
+    log(`CAPTURA-INICIO ${f}`);
+    const b64 = fs.readFileSync(path.join(shots, f)).toString('base64');
+    for (let i = 0; i < b64.length; i += 4000) log('CAPTURA ' + b64.slice(i, i + 4000));
+    log(`CAPTURA-FIN ${f}`);
+  }
+}
+const fail = msg => {
+  logErr('PRUEBA ANDROID FALLIDA:', msg);
+  try {
+    const lc = execFileSync('adb', ['logcat', '-d'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    fs.writeFileSync(path.join(shots, 'logcat.txt'), lc);
+    const lines = lc.split('\n').filter(l => /AndroidRuntime|FATAL|Capacitor|SimpleIPTV|chromium|lowmemorykiller|ActivityManager.*simpleiptv/i.test(l));
+    log('--- logcat (filtrado) ---\n' + lines.slice(-120).join('\n'));
+  } catch { }
+  try { dumpShots(); } catch { }
+  process.exit(1);
+};
+process.on('uncaughtException', e => fail(e.stack || String(e)));
+process.on('unhandledRejection', e => fail((e && e.stack) || String(e)));
 const shot = name => { fs.writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); log('captura', name); };
 async function waitLog(re, secs, what) {
   for (let i = 0; i < secs; i++) {
@@ -184,6 +205,8 @@ if (!saved || saved.history.length < 2) fail('no se guardó el historial');
 if (!saved.progress.length || !(saved.progress[0][1] >= 5)) fail('no se guardó por dónde iba la película');
 
 // 5. Cuenta Xtream con muchas películas y series
+adb('shell', 'am', 'force-stop', PKG);
+await start();
 dt = await devtools();
 await dt.evaluate(`(async () => {
   const d = await api.loadData();
@@ -244,12 +267,6 @@ await start();
 shot('11-apk-final');
 
 server.close();
-// Las capturas también van al registro (en base64), para poder verlas sin descargar nada
-for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png')).sort()) {
-  log(`CAPTURA-INICIO ${f}`);
-  const b64 = fs.readFileSync(path.join(shots, f)).toString('base64');
-  for (let i = 0; i < b64.length; i += 4000) log('CAPTURA ' + b64.slice(i, i + 4000));
-  log(`CAPTURA-FIN ${f}`);
-}
+dumpShots();
 log('PRUEBA ANDROID SUPERADA');
 process.exit(0);
