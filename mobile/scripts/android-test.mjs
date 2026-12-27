@@ -140,5 +140,12 @@ await start();
 shot('7-apk-final');
 
 server.close();
+// Las capturas también van al registro (en base64), para poder verlas sin descargar nada
+for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png')).sort()) {
+  console.log(`CAPTURA-INICIO ${f}`);
+  const b64 = fs.readFileSync(path.join(shots, f)).toString('base64');
+  for (let i = 0; i < b64.length; i += 4000) console.log('CAPTURA ' + b64.slice(i, i + 4000));
+  console.log(`CAPTURA-FIN ${f}`);
+}
 console.log('PRUEBA ANDROID SUPERADA');
 process.exit(0);
