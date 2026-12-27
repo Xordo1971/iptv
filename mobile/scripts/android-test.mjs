@@ -133,6 +133,8 @@ async function devtools() {
   const evaluate = expression => new Promise(r => {
     const my = ++id;
     const t = setTimeout(() => fail('la interfaz no responde (' + expression.slice(0, 80) + ')'), 120000);
+    const watch = setInterval(() => { if (!alive()) { clearInterval(watch); clearTimeout(t); r(undefined); } }, 3000);
+    const r1 = r; r = v => { clearInterval(watch); r1(v); };
     const r0 = r; r = v => { clearTimeout(t); r0(v); };
     pending.set(my, res => r(res && res.result ? res.result.value : undefined));
     ws.send(JSON.stringify({ id: my, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
@@ -222,9 +224,21 @@ adb('shell', 'am', 'force-stop', PKG);
 await start();
 dt = await devtools();
 const countOf = async () => dt.evaluate(`(() => { const g = document.querySelector('#groupList .grp .g-count'); return g ? +g.textContent : 0; })()`);
-async function waitCount(min, what) {
+const alive = () => { try { return !!adb('shell', 'pidof', PKG).trim(); } catch { return false; } };
+let retried = false;
+async function waitCount(min, what, tab) {
   let n = 0;
   for (let i = 0; i < 90 && n < min; i++) {
+    // En el emulador, a veces se cae un servicio de Google y Android cierra la app con él: se reabre una vez
+    if (!alive() && !retried) {
+      retried = true;
+      log('Android cerró la app (fallo del emulador); se reabre y se reintenta');
+      await start();
+      dt = await devtools();
+      await dt.evaluate(`document.querySelector('.tab[data-tab=${tab}]').click(), true`);
+      i = 0;
+      continue;
+    }
     n = await countOf();
     if (n < min) {
       const msg = await dt.evaluate(`document.querySelector('#message').hidden ? '' : document.querySelector('#message').textContent`);
@@ -236,14 +250,14 @@ async function waitCount(min, what) {
   if (n < min) fail('no cargaron ' + what);
 }
 await dt.evaluate(`document.querySelector('.tab[data-tab=movie]').click(), true`);
-await waitCount(N_MOVIES, 'películas');
+await waitCount(N_MOVIES, 'películas', 'movie');
 await sleep(1000);
 shot('7-peliculas-grupos');
 await dt.evaluate(`document.querySelectorAll('#groupList .grp')[3].click(), true`);
 await sleep(1200);
 shot('8-peliculas-categoria');
 await dt.evaluate(`document.querySelector('.tab[data-tab=series]').click(), true`);
-await waitCount(N_SERIES, 'series');
+await waitCount(N_SERIES, 'series', 'series');
 await dt.evaluate(`document.querySelectorAll('#groupList .grp')[1].click(), true`);
 await sleep(800);
 await dt.evaluate(`document.querySelector('.row').click(), true`);
