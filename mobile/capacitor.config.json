@@ -1,0 +1,19 @@
+{
+  "appId": "es.pacofrade.simpleiptv",
+  "appName": "SimpleIPTV",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#07090d"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  },
+  "loggingBehavior": "production"
+}

@@ -121,10 +121,103 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24   # la herramienta de Capacitor pide Node 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Preparar la app (interfaz + proyecto Android)
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Clave de firma
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/simpleiptv.p12"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/simpleiptv.p12" >> "$GITHUB_ENV"
+            echo "FIRMADO=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE_B64: el APK se firma con una clave de prueba y no se publica."
+          fi
+
+      - name: Compilar
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease
+          V=$(node -p "require('../../package.json').version")
+          mkdir -p "$GITHUB_WORKSPACE/salida-android"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/salida-android/SimpleIPTV-$V.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app-debug.apk"
+          ls -la "$GITHUB_WORKSPACE/salida-android"
+
+      - name: Vídeos de prueba (MPEG-2 + AC3, como muchos canales de IPTV)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p "$RUNNER_TEMP/media"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440 \
+            -t 120 -c:v mpeg2video -b:v 2M -c:a ac3 -f mpegts "$RUNNER_TEMP/media/prueba.ts"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=330 \
+            -t 120 -c:v libx264 -preset veryfast -c:a ac3 "$RUNNER_TEMP/media/pelicula.mkv"
+
+      - name: Activar KVM para el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Probar en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: node mobile/scripts/android-test.mjs "$RUNNER_TEMP/app-debug.apk" salida-android/SimpleIPTV-*.apk "$RUNNER_TEMP/media" capturas-android
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-android
+          path: capturas-android
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: env.FIRMADO == '1'
+        with:
+          name: SimpleIPTV-android
+          path: salida-android/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: env.FIRMADO != '1'
+        with:
+          name: prueba-android-sin-firmar
+          path: salida-android/*.apk
+
   release:
     name: Publicar versión
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [mac, windows]
+    needs: [mac, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,6 +227,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: salida
+          pattern: SimpleIPTV-*   # instaladores; no las capturas ni el APK de prueba
           merge-multiple: true
 
       - name: Crear la Release

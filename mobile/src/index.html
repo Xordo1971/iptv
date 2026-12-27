@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src * data: blob:; connect-src *; worker-src 'self' blob:">
+  <title>SimpleIPTV</title>
+  <link rel="stylesheet" href="splash.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="topbar">
+    <button id="backBtn" class="icon-btn" hidden aria-label="Volver">←</button>
+    <button id="sourceBtn" class="source-btn">
+      <img src="assets/icon.png" alt="" class="brand-icon">
+      <span class="source-text"><span id="sourceName">SimpleIPTV</span><span class="caret">▾</span></span>
+    </button>
+    <div id="searchBox" class="search-box" hidden>
+      <input id="search" type="search" placeholder="Buscar…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    </div>
+    <button id="searchBtn" class="icon-btn" aria-label="Buscar">⌕</button>
+    <button id="settingsBtn" class="icon-btn" aria-label="Ajustes">⚙</button>
+  </header>
+
+  <div id="updateBar" class="update-bar" hidden>
+    <span id="updateText"></span>
+    <button id="updateBtn" class="btn primary small">Actualizar</button>
+  </div>
+
+  <nav id="chips" class="chips"></nav>
+
+  <main id="content">
+    <div id="message" class="message" hidden></div>
+    <div id="vlist" class="vlist">
+      <div id="vspacer"></div>
+      <div id="vrows"></div>
+    </div>
+  </main>
+
+  <nav id="tabbar">
+    <button class="tab" data-tab="live"><span class="t-ico">📺</span><span>TV</span></button>
+    <button class="tab" data-tab="movie"><span class="t-ico">🎬</span><span>Películas</span></button>
+    <button class="tab" data-tab="series"><span class="t-ico">🎞</span><span>Series</span></button>
+    <button class="tab" data-tab="mine"><span class="t-ico">★</span><span>Mi lista</span><span id="continueCount" class="badge" hidden></span></button>
+  </nav>
+
+  <!-- Hojas que suben desde abajo -->
+  <div id="sheetBack" class="sheet-back" hidden></div>
+
+  <section id="sourcesSheet" class="sheet" hidden>
+    <h2>Listas</h2>
+    <ul id="sourceList" class="sheet-list"></ul>
+    <button id="addSourceBtn" class="btn primary wide">＋ Añadir lista</button>
+  </section>
+
+  <section id="sourceSheet" class="sheet tall" hidden>
+    <form id="sourceForm" novalidate>
+      <h2 id="sourceTitle">Añadir lista</h2>
+      <div class="seg" id="typeSeg">
+        <label><input type="radio" name="type" value="xtream" checked><span>Xtream Codes</span></label>
+        <label><input type="radio" name="type" value="m3u-url"><span>M3U (URL)</span></label>
+        <label><input type="radio" name="type" value="m3u-file"><span>M3U (archivo)</span></label>
+      </div>
+      <label class="field"><span>Nombre</span><input name="name" placeholder="Mi lista" autocomplete="off"></label>
+      <div data-for="xtream">
+        <label class="field"><span>Servidor</span><input name="server" placeholder="http://servidor:puerto" autocomplete="off" autocapitalize="off" inputmode="url"></label>
+        <label class="field"><span>Usuario</span><input name="user" autocomplete="off" autocapitalize="off"></label>
+        <label class="field"><span>Contraseña</span><input name="pass" type="password" autocomplete="off"></label>
+      </div>
+      <div data-for="m3u-url" hidden>
+        <label class="field"><span>URL de la lista</span><input name="url" placeholder="http://…/lista.m3u" autocapitalize="off" inputmode="url"></label>
+      </div>
+      <div data-for="m3u-file" hidden>
+        <label class="field"><span>Archivo</span><input name="file" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegurl,text/plain,*/*"></label>
+        <p id="fileNote" class="note" hidden></p>
+      </div>
+      <label class="field"><span>Guía EPG (XMLTV) <em>opcional</em></span><input name="epgUrl" placeholder="Se usa la de la lista si la trae" autocapitalize="off" inputmode="url"></label>
+      <p id="sourceError" class="form-error" hidden></p>
+      <div class="actions">
+        <button type="button" id="deleteSourceBtn" class="btn danger" hidden>Borrar</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" id="sourceSave" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="settingsSheet" class="sheet" hidden>
+    <form id="settingsForm" novalidate>
+      <h2>Ajustes <span id="appVersion" class="muted"></span></h2>
+      <label class="field"><span>User-Agent <em>opcional; algunos proveedores lo exigen</em></span><input name="userAgent" placeholder="Por defecto el del sistema" autocapitalize="off"></label>
+      <label class="field"><span>Formato de directo en Xtream</span>
+        <select name="xtreamFormat">
+          <option value="ts">MPEG-TS (.ts), recomendado</option>
+          <option value="m3u8">HLS (.m3u8)</option>
+        </select>
+      </label>
+      <div class="field"><span>Actualizaciones</span>
+        <div class="row"><span id="updateInfo" class="muted grow">Se buscan solas al abrir la app.</span><button type="button" id="updateCheckBtn" class="btn">Buscar ahora</button></div>
+      </div>
+      <div class="actions">
+        <button type="button" id="aboutBtn" class="btn">Acerca de</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="actionSheet" class="sheet" hidden>
+    <h2 id="actionTitle"></h2>
+    <div id="actionList" class="action-list"></div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Pantalla de arranque (la misma que en el escritorio) -->
+  <div id="splash">
+    <div id="splashBox">
+      <div id="card">
+        <div id="logo">
+          <div id="left" class="half">
+            <svg viewBox="0 0 300 300" aria-label="SimpleIPTV">
+              <text x="34" y="128" class="t-simple" textLength="232" lengthAdjust="spacingAndGlyphs">SIMPLE</text>
+              <text x="30" y="262" class="t-iptv" textLength="240" lengthAdjust="spacingAndGlyphs">IPTV</text>
+            </svg>
+          </div>
+          <div id="right" class="half">
+            <svg viewBox="0 0 300 300">
+              <g id="waves" fill="none" stroke-linecap="round">
+                <path id="w1" d="M127 104 A 32 32 0 0 1 173 104" />
+                <path id="w2" d="M108 86 A 58 58 0 0 1 192 86" />
+                <path id="w3" d="M89 68 A 84 84 0 0 1 211 68" />
+              </g>
+              <rect x="52" y="124" width="196" height="124" rx="22" class="tv" />
+              <path d="M136 124 Q150 108 164 124" class="tv" />
+              <path id="play" d="M132 160 L132 212 Q132 220 139 216 L180 192 Q186 186 180 182 L139 156 Q132 152 132 160 Z" />
+            </svg>
+          </div>
+        </div>
+        <canvas id="wave" width="1200" height="68"></canvas>
+        <div id="progress"></div>
+        <div id="status">Iniciando…</div>
+        <div id="credit">Creado por Paco Frade &nbsp;·&nbsp; <span id="version"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="capacitor.js"></script>
+  <script src="native.js"></script>
+  <script src="xmltv.js"></script>
+  <script src="sources.js"></script>
+  <script src="epg.js"></script>
+  <script src="tvnav.js"></script>
+  <script src="app.js"></script>
+  <script src="splash.js"></script>
+</body>
+</html>

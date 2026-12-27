@@ -1,0 +1,29 @@
+/* Pantalla de arranque: misma tarjeta que en el escritorio (renderer/splash.css), centrada y escalada. */
+@font-face { font-family: "Montserrat"; font-weight: 400; src: url("assets/fonts/Montserrat-Regular.ttf"); }
+@font-face { font-family: "Montserrat"; font-weight: 700; src: url("assets/fonts/Montserrat-Bold.ttf"); }
+
+#splash {
+  --blue: #1e8bff; --blue-2: #0f63e6; --black: #0d1017;
+  position: fixed; inset: 0; z-index: 1000; background: #07090d;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .4s ease; font-family: "Montserrat", sans-serif; user-select: none;
+}
+#splash.fade { opacity: 0; pointer-events: none; }
+#splash.gone { display: none; }
+#splashBox { position: relative; width: 640px; height: 404px; flex-shrink: 0; transform: scale(var(--s, 1)); }
+#splash #card { position: absolute; inset: 0; border-radius: 14px; background: var(--black); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
+#splash #logo { position: absolute; left: 20px; top: 20px; width: 600px; height: 300px; border-radius: 6px; overflow: hidden; }
+#splash .half { position: absolute; top: 0; width: 300px; height: 300px; opacity: 0; will-change: transform, opacity; }
+#splash .half svg { display: block; width: 100%; height: 100%; }
+#splash #left { left: 0; background: linear-gradient(160deg, #39a6ff 0%, var(--blue) 45%, var(--blue-2) 100%); }
+#splash #right { left: 300px; background: var(--black); }
+#splash .t-simple { font-weight: 400; font-size: 112px; fill: #fff; letter-spacing: 2px; }
+#splash .t-iptv { font-weight: 700; font-size: 158px; fill: #fff; }
+#splash .tv { fill: none; stroke: #fff; stroke-width: 13; stroke-linejoin: round; stroke-linecap: round; }
+#splash #play { fill: var(--blue); transform-origin: 156px 186px; }
+#splash #waves path { stroke: var(--blue); stroke-width: 12; opacity: 0; }
+#splash #wave { position: absolute; left: 20px; top: 334px; width: 600px; height: 34px; }
+#splash #progress { position: absolute; left: 20px; top: 370px; height: 2px; width: 0; background: rgba(30,139,255,.9); }
+#splash #status, #splash #credit { position: absolute; top: 374px; height: 18px; line-height: 18px; font-size: 11.5px; color: rgba(255,255,255,.55); opacity: 0; }
+#splash #status { left: 22px; width: 300px; }
+#splash #credit { right: 22px; width: 300px; text-align: right; color: rgba(255,255,255,.5); }

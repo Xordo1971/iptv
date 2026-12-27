@@ -18,7 +18,7 @@
   const waves = [$('w1'), $('w2'), $('w3')];
   const canvas = $('wave'), ctx = canvas.getContext('2d');
   const progress = $('progress'), status = $('status'), credit = $('credit');
-  const t0 = performance.now();
+  let t0 = performance.now(), running = true;
 
   function drawWave(t, appear) {
     const W = canvas.width, H = canvas.height, n = 60, step = W / n;
@@ -63,9 +63,14 @@
     status.style.opacity = credit.style.opacity = waveIn;
     progress.style.width = 600 * easeInOut(clamp(t / MIN_DURATION)) + 'px';
 
-    requestAnimationFrame(frame);
+    if (running) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  // La app de Android para la animación cuando oculta la pantalla y la vuelve a lanzar en «Acerca de».
+  window.SplashAnim = {
+    stop() { running = false; },
+    restart() { t0 = performance.now(); if (!running) { running = true; requestAnimationFrame(frame); } },
+  };
 
   // 4. Mensajes del proceso principal
   if (window.api) {

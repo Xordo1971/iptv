@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SimpleIPTV</string>
+    <string name="title_activity_main">SimpleIPTV</string>
+    <string name="package_name">es.pacofrade.simpleiptv</string>
+    <string name="custom_url_scheme">es.pacofrade.simpleiptv</string>
+</resources>
