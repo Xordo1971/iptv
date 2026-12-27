@@ -13,8 +13,16 @@ import path from 'path';
 const [debugApk, releaseApk, mediaDir, shots] = process.argv.slice(2);
 const PKG = 'es.pacofrade.simpleiptv';
 // Escritura directa: con process.exit() se perdería lo que quede en el búfer de la salida
-const log = (...a) => fs.writeSync(1, a.join(' ') + '\n');
-const logErr = (...a) => fs.writeSync(2, a.join(' ') + '\n');
+// (si la salida está ocupada —EAGAIN— se reintenta hasta que acepte todo)
+function writeAll(fd, text) {
+  let buf = Buffer.from(text);
+  while (buf.length) {
+    try { buf = buf.subarray(fs.writeSync(fd, buf)); }
+    catch (e) { if (e.code !== 'EAGAIN') throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); }
+  }
+}
+const log = (...a) => writeAll(1, a.join(' ') + '\n');
+const logErr = (...a) => writeAll(2, a.join(' ') + '\n');
 fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
