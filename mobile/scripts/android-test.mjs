@@ -247,11 +247,21 @@ await waitCount(N_SERIES, 'series');
 await dt.evaluate(`document.querySelectorAll('#groupList .grp')[1].click(), true`);
 await sleep(800);
 await dt.evaluate(`document.querySelector('.row').click(), true`);
+// Dentro de la serie: temporadas 1 y 2 con 5 episodios en total
 let eps = 0;
-for (let i = 0; i < 30 && eps < 5; i++) { eps = await countOf(); if (eps < 5) await sleep(1000); }
+for (let i = 0; i < 40 && eps !== 5; i++) {
+  eps = await dt.evaluate(`(() => { const g = [...document.querySelectorAll('#groupList .grp .g-name')].map(e => e.textContent); return g.includes('Temporada 2') ? +document.querySelector('#groupList .grp .g-count').textContent : 0; })()`);
+  if (eps !== 5) await sleep(1000);
+}
 log('episodios:', eps);
 shot('9-temporadas');
-if (eps < 5) fail('no se abrieron los episodios de la serie');
+if (eps !== 5) fail('no se abrieron los episodios de la serie');
+await dt.evaluate(`document.querySelectorAll('#groupList .grp')[2].click(), true`);
+await sleep(800);
+const epNames = await dt.evaluate(`[...document.querySelectorAll('.row .r-name')].map(e => e.textContent).join(' | ')`);
+log('temporada 2:', epNames);
+shot('9b-episodios');
+if (!/T2/.test(epNames || '')) fail('no salen los episodios de la temporada');
 // En horizontal: grupos a la izquierda y lista a la derecha
 adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
 adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');

@@ -263,7 +263,7 @@
     if (act) act.scrollIntoView({ block: 'nearest' });
   }
   // ---------- Columna de grupos ----------
-  const wideMq = matchMedia('(min-width: 720px)');
+  const wideMq = matchMedia('(min-width: 600px)');
   const wide = () => wideMq.matches;
   // Grupos de la vista actual: [id, nombre, número]
   function groupEntries() {
