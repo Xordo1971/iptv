@@ -1,12 +1,9 @@
-## Novedades en 1.2.0
+## Novedades en 1.2.1
 
-- **Nueva app para Android** (móvil, tablet y Android TV): listas M3U y Xtream Codes, TV en directo,
-  películas, series, guía EPG, favoritos, historial y «Seguir viendo».
-  - Reproductor VLC integrado: reproduce casi cualquier canal (también MPEG-2 y audio AC3).
-  - En directo, cambia de canal deslizando arriba o abajo, o con ↑↓ del mando.
-  - Pistas de audio, subtítulos y formato de imagen.
-  - Se actualiza desde la propia app: avisa cuando hay versión nueva.
-- Escritorio: sin cambios visibles (mejoras internas).
+- **Android:** ya cargan las películas y las series de las cuentas Xtream grandes.
+- **Android:** grupos en columna, como en el ordenador. En el móvil en vertical eliges primero el
+  grupo y luego el canal; en tablet, tele o móvil en horizontal, grupos a la izquierda y canales a la derecha.
+- Si ya tienes la 1.2.0 en el móvil, te saldrá el aviso de actualización al abrirla.
 
 ## Descargas
 

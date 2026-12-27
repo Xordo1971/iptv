@@ -35,16 +35,26 @@ input, select { font: inherit; }
 .update-bar span { flex: 1; }
 
 /* ---------- Grupos ---------- */
-.chips { display: flex; gap: 8px; padding: 10px 10px; overflow-x: auto; flex-shrink: 0; scrollbar-width: none; border-bottom: 1px solid var(--line); }
-.chips::-webkit-scrollbar { display: none; }
-.chips:empty { display: none; }
-.chip { flex-shrink: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; cursor: pointer; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
-.chip .c-count { color: var(--muted); margin-left: 6px; font-size: 12px; }
-.chip.active { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
-.chip.active .c-count { color: rgba(255,255,255,.75); }
+/* Grupos en columna */
+.groups { display: none; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.group-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0; }
+.grp { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 10px 16px; background: none; border: 0; border-left: 3px solid transparent; color: var(--text); font-size: 15px; text-align: left; cursor: pointer; }
+.grp .g-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp .g-count { color: var(--muted); font-size: 12.5px; flex-shrink: 0; }
+.grp .g-chev { color: var(--muted); font-size: 20px; line-height: 1; }
+.grp.active { background: var(--panel-2); border-left-color: var(--accent); color: #fff; }
+.grp:focus { outline: none; background: var(--accent-2); color: #fff; }
+.grp:focus .g-count, .grp:focus .g-chev { color: rgba(255,255,255,.8); }
+.list-pane { position: relative; flex: 1; min-width: 0; min-height: 0; }
+/* Pantalla ancha (tablet, tele, móvil apaisado): grupos a la izquierda y lista a la derecha */
+body.wide.has-groups .groups { display: flex; width: clamp(220px, 28vw, 340px); flex-shrink: 0; }
+body.wide .grp .g-chev { display: none; }
+/* Móvil en vertical: o la lista de grupos o la de canales */
+body:not(.wide).picking .groups { display: flex; flex: 1; border-right: 0; }
+body:not(.wide).picking .list-pane { display: none; }
 
 /* ---------- Lista ---------- */
-#content { flex: 1; min-height: 0; position: relative; }
+#content { flex: 1; min-height: 0; position: relative; display: flex; }
 .vlist { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
 #vspacer { width: 1px; }
 #vrows { position: absolute; left: 0; right: 0; top: 0; }

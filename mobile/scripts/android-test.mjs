@@ -4,7 +4,9 @@
 //  2. Le añade una lista M3U servida desde el ordenador (10.0.2.2) y comprueba que salen los canales.
 //  3. Abre un canal (MPEG-2 + AC3) en el reproductor VLC y comprueba que avanza.
 //  4. Abre una película, avanza unos segundos, sale y comprueba que se guardaron el historial y el progreso.
-//  5. Instala el APK final (firmado) y comprueba que arranca.
+//  5. Cuenta Xtream simulada con muchísimas películas y series (decenas de MB, como un proveedor
+//     grande): tienen que cargar, verse en columnas de grupos y abrir los episodios de una serie.
+//  6. Instala el APK final (firmado) y comprueba que arranca.
 import { execFileSync, spawn } from 'child_process';
 import fs from 'fs';
 import http from 'http';
@@ -43,8 +45,42 @@ const m3u = ['#EXTM3U',
   '#EXTINF:-1 tvg-id="p2" group-title="Prueba",Canal de prueba 2', 'http://10.0.2.2:8765/prueba.ts',
   '#EXTINF:-1 tvg-id="p3" group-title="Otros",Canal de prueba 3', 'http://10.0.2.2:8765/prueba.ts',
   '#EXTINF:-1 group-title="Películas",Película de prueba', 'http://10.0.2.2:8765/pelicula.mkv', ''].join('\n');
+// Proveedor Xtream simulado
+const N_MOVIES = 80000, N_SERIES = 12000, N_CATS = 120;
+const cats = Array.from({ length: N_CATS }, (_, i) => ({ category_id: String(i + 1), category_name: `Categoría ${i + 1} | ES`, parent_id: 0 }));
+const json = o => JSON.stringify(o);
+const xt = {
+  '': json({ user_info: { username: 'u', password: 'p', auth: 1, status: 'Active', exp_date: null, max_connections: '1' }, server_info: { url: '10.0.2.2', port: '8765' } }),
+  get_live_categories: json(cats.slice(0, 3)),
+  get_live_streams: json([1, 2, 3].map(i => ({ num: i, name: `Canal Xtream ${i}`, stream_type: 'live', stream_id: i, stream_icon: '', epg_channel_id: '', category_id: String(i) }))),
+  get_vod_categories: json(cats),
+  get_vod_streams: json(Array.from({ length: N_MOVIES }, (_, i) => ({
+    num: i + 1, name: `Película número ${i + 1} (${1950 + (i % 75)})`, stream_type: 'movie', stream_id: 100000 + i,
+    stream_icon: `http://10.0.2.2:8765/sin-imagen/${i}.jpg`, rating: '6.5', rating_5based: 3.3, added: '1700000000',
+    category_id: String((i % N_CATS) + 1), container_extension: 'mkv', custom_sid: '', direct_source: '',
+  }))),
+  get_series_categories: json(cats),
+  get_series: json(Array.from({ length: N_SERIES }, (_, i) => ({
+    num: i + 1, name: `Serie número ${i + 1}`, series_id: 500000 + i, cover: '', plot: 'Una serie de prueba con un argumento bastante largo para que el archivo pese como uno real.',
+    cast: 'Actor Uno, Actriz Dos, Actor Tres', director: 'Directora', genre: 'Drama', releaseDate: '2020-01-01', rating: '7',
+    category_id: String((i % N_CATS) + 1), backdrop_path: [], youtube_trailer: '', episode_run_time: '45',
+  }))),
+};
+const seriesInfo = id => json({ info: { name: 'Serie' }, episodes: {
+  1: [1, 2, 3].map(n => ({ id: String(id * 10 + n), episode_num: n, title: `Episodio ${n}`, container_extension: 'mkv', info: {} })),
+  2: [1, 2].map(n => ({ id: String(id * 10 + 5 + n), episode_num: n, title: `Episodio ${n} (T2)`, container_extension: 'mkv', info: {} })),
+} });
+log('lista de películas simulada:', (xt.get_vod_streams.length / 1048576).toFixed(1), 'MB; series:', (xt.get_series.length / 1048576).toFixed(1), 'MB');
 const server = http.createServer((req, res) => {
   if (req.url === '/test.m3u') { res.writeHead(200); return res.end(m3u); }
+  if (req.url.startsWith('/player_api.php')) {
+    const q = new URL(req.url, 'http://x').searchParams;
+    const a = q.get('action') || '';
+    const body = a === 'get_series_info' ? seriesInfo(+q.get('series_id')) : xt[a];
+    if (body == null) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(body);
+  }
   const f = path.join(mediaDir, path.basename(req.url));
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   const size = fs.statSync(f).size;
@@ -109,6 +145,9 @@ dt = await devtools();
 let rows = 0;
 for (let i = 0; i < 20 && rows < 3; i++) { rows = await dt.evaluate(`document.querySelectorAll('.row').length`); if (rows < 3) await sleep(1000); }
 log('canales en la lista:', rows);
+shot('2a-grupos');
+await dt.evaluate(`(document.querySelector('#groupList .grp') || document.body).click(), true`);
+await sleep(800);
 shot('2-lista');
 if (rows < 3) fail('no salen los canales de la lista');
 
@@ -144,11 +183,65 @@ dt.close();
 if (!saved || saved.history.length < 2) fail('no se guardó el historial');
 if (!saved.progress.length || !(saved.progress[0][1] >= 5)) fail('no se guardó por dónde iba la película');
 
-// 5. APK final (firmado): se instala de cero y tiene que arrancar
+// 5. Cuenta Xtream con muchas películas y series
+dt = await devtools();
+await dt.evaluate(`(async () => {
+  const d = await api.loadData();
+  d.sources.push({ id: 'xt', name: 'Xtream de prueba', type: 'xtream', server: 'http://10.0.2.2:8765', user: 'u', pass: 'p', epgUrl: '' });
+  d.lastSourceId = 'xt';
+  await api.saveData(d);
+  return true;
+})()`);
+dt.close();
+adb('shell', 'am', 'force-stop', PKG);
+await start();
+dt = await devtools();
+const countOf = async () => dt.evaluate(`(() => { const g = document.querySelector('#groupList .grp .g-count'); return g ? +g.textContent : 0; })()`);
+async function waitCount(min, what) {
+  let n = 0;
+  for (let i = 0; i < 90 && n < min; i++) {
+    n = await countOf();
+    if (n < min) {
+      const msg = await dt.evaluate(`document.querySelector('#message').hidden ? '' : document.querySelector('#message').textContent`);
+      if (/No se pudo/.test(msg || '')) fail(what + ': ' + msg);
+      await sleep(1000);
+    }
+  }
+  log(what + ':', n);
+  if (n < min) fail('no cargaron ' + what);
+}
+await dt.evaluate(`document.querySelector('.tab[data-tab=movie]').click(), true`);
+await waitCount(N_MOVIES, 'películas');
+await sleep(1000);
+shot('7-peliculas-grupos');
+await dt.evaluate(`document.querySelectorAll('#groupList .grp')[3].click(), true`);
+await sleep(1200);
+shot('8-peliculas-categoria');
+await dt.evaluate(`document.querySelector('.tab[data-tab=series]').click(), true`);
+await waitCount(N_SERIES, 'series');
+await dt.evaluate(`document.querySelectorAll('#groupList .grp')[1].click(), true`);
+await sleep(800);
+await dt.evaluate(`document.querySelector('.row').click(), true`);
+let eps = 0;
+for (let i = 0; i < 30 && eps < 5; i++) { eps = await countOf(); if (eps < 5) await sleep(1000); }
+log('episodios:', eps);
+shot('9-temporadas');
+if (eps < 5) fail('no se abrieron los episodios de la serie');
+// En horizontal: grupos a la izquierda y lista a la derecha
+adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
+adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
+await sleep(2500);
+await dt.evaluate(`document.querySelector('.tab[data-tab=movie]').click(), true`);
+await sleep(2500);
+shot('10-horizontal');
+adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
+dt.close();
+
+// 6. APK final (firmado): se instala de cero y tiene que arrancar
 adb('uninstall', PKG);
 adb('install', '-g', releaseApk);
 await start();
-shot('7-apk-final');
+shot('11-apk-final');
 
 server.close();
 // Las capturas también van al registro (en base64), para poder verlas sin descargar nada

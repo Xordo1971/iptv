@@ -22,6 +22,7 @@
     tab: 'live',
     mine: 'continue',
     group: ALL,
+    picking: true, // móvil en vertical: se está eligiendo grupo
     query: '',
     items: [],
     filtered: [],
@@ -100,8 +101,10 @@
   function renderTop() {
     const s = currentSource();
     const inSeries = !!state.series;
-    $('#backBtn').hidden = !inSeries;
-    $('#sourceName').textContent = inSeries ? state.series.item.name : (state.tab === 'mine' ? 'Mi lista' : (s ? s.name : 'SimpleIPTV'));
+    const inGroup = !wide() && hasGroups() && !state.picking;
+    $('#backBtn').hidden = !inSeries && !inGroup;
+    document.querySelector('#sourceBtn .caret').hidden = inSeries || inGroup;
+    $('#sourceName').textContent = inSeries ? state.series.item.name : inGroup ? groupLabel(state.group) : (state.tab === 'mine' ? 'Mi lista' : (s ? s.name : 'SimpleIPTV'));
     const xt = s && s.type === 'xtream';
     document.querySelector('.tab[data-tab="series"]').hidden = !!s && !xt;
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.tab));
@@ -109,14 +112,18 @@
   }
 
   document.querySelectorAll('.tab').forEach(t => (t.onclick = () => {
-    if (state.tab === t.dataset.tab && !state.series) { vlist.scrollTop = 0; return; }
+    if (state.tab === t.dataset.tab && !state.series) {
+      if (!wide() && hasGroups() && !state.picking) return backToGroups();
+      vlist.scrollTop = 0; return;
+    }
     state.tab = t.dataset.tab;
     state.series = null;
     state.group = ALL;
+    state.picking = true;
     load();
   }));
 
-  $('#sourceBtn').onclick = () => { if (!state.series) openSourcesSheet(); };
+  $('#sourceBtn').onclick = () => { if (!state.series && $('#backBtn').hidden) openSourcesSheet(); };
   $('#backBtn').onclick = () => goBack();
 
   // Búsqueda
@@ -143,7 +150,10 @@
   function goBack() {
     if (sheetOpen()) return closeSheets();
     if (!$('#searchBox').hidden) return closeSearch();
-    if (state.series) { state.series = null; state.group = state.prevGroup || ALL; return load(); }
+    if (!wide() && hasGroups() && !state.picking) return backToGroups();
+    if (state.series) {
+      state.series = null; state.group = state.prevGroup || ALL; state.picking = state.prevPicking ?? true; return load();
+    }
     api.exitApp();
   }
   api.onBack(goBack);
@@ -247,45 +257,74 @@
   const KIND_LABEL = { live: 'TV', movie: 'Películas', series: 'Series', episode: 'Episodios' };
   function setItems(items) {
     state.items = items;
-    renderChips();
+    renderGroups();
     applyFilter();
+    const act = $('#groupList .grp.active');
+    if (act) act.scrollIntoView({ block: 'nearest' });
   }
-  function renderChips() {
-    const box = $('#chips');
-    box.replaceChildren();
-    const chip = (label, count, active, fn) => {
-      const b = el('button', 'chip' + (active ? ' active' : ''), label);
-      if (count != null) b.append(el('span', 'c-count', String(count)));
-      b.onclick = fn;
-      box.append(b);
-    };
+  // ---------- Columna de grupos ----------
+  const wideMq = matchMedia('(min-width: 720px)');
+  const wide = () => wideMq.matches;
+  // Grupos de la vista actual: [id, nombre, número]
+  function groupEntries() {
     if (state.tab === 'mine' && !state.series) {
-      for (const m of MINE) {
-        const n = m.id === 'continue' ? continueItems().length : m.id === 'favorites' ? state.data.favorites.length : state.data.history.length;
-        chip(m.label, n, state.mine === m.id, () => { state.mine = m.id; state.group = ALL; load(); });
-      }
-      return;
+      return MINE.map(m => [m.id, m.label,
+        m.id === 'continue' ? continueItems().length : m.id === 'favorites' ? state.data.favorites.length : state.data.history.length]);
     }
     const groups = new Map();
     for (const it of state.items) groups.set(it.group, (groups.get(it.group) || 0) + 1);
-    if (groups.size < 2 && !state.series) return;
-    chip(state.series ? 'Todas' : 'Todos', state.items.length, state.group === ALL, () => selectGroup(ALL));
-    for (const [g, n] of groups) chip(g, n, state.group === g, () => selectGroup(g));
-    const act = box.querySelector('.chip.active');
-    if (act) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (groups.size < 2) return [];
+    return [[ALL, state.series ? 'Todas las temporadas' : 'Todos', state.items.length], ...[...groups].map(([g, n]) => [g, g, n])];
+  }
+  const inMineRoot = () => state.tab === 'mine' && !state.series;
+  const hasGroups = () => groupEntries().length > 0;
+  const groupLabel = g => (groupEntries().find(e => e[0] === (inMineRoot() ? state.mine : g)) || [, ''])[1];
+  const activeGroup = () => (inMineRoot() ? state.mine : state.group);
+
+  function renderGroups() {
+    const entries = groupEntries();
+    const box = $('#groupList');
+    const frag = document.createDocumentFragment();
+    for (const [id, label, n] of entries) {
+      const b = el('button', 'grp' + (id === activeGroup() ? ' active' : ''));
+      b.dataset.g = id === ALL ? '' : id;
+      b.append(el('span', 'g-name', label), el('span', 'g-count', String(n)), el('span', 'g-chev', '›'));
+      b.onclick = () => selectGroup(id);
+      frag.append(b);
+    }
+    box.replaceChildren(frag);
+    document.body.classList.toggle('has-groups', entries.length > 0);
+    document.body.classList.toggle('wide', wide());
+    document.body.classList.toggle('picking', entries.length > 0 && state.picking && !state.query);
+    renderTop();
   }
   function selectGroup(g) {
-    state.group = g;
-    renderChips();
+    state.picking = false;
+    if (inMineRoot()) {
+      if (state.mine !== g) { state.mine = g; state.group = ALL; return load(); }
+    } else state.group = g;
+    renderGroups();
     applyFilter();
     vlist.scrollTop = 0;
+    if (!api.isTouch) setTimeout(() => { const r = vrows.querySelector('.row'); if (r && !wide()) r.focus(); }, 30);
   }
+  function backToGroups() {
+    state.picking = true;
+    if (!state.query) { renderGroups(); applyFilter(); }
+    const act = $('#groupList .grp.active') || $('#groupList .grp');
+    if (act) { act.scrollIntoView({ block: 'center' }); if (!api.isTouch) act.focus(); }
+  }
+  wideMq.addEventListener('change', () => { renderGroups(); applyFilter(); });
 
   function applyFilter() {
     const q = norm(state.query);
     const inMine = state.tab === 'mine' && !state.series;
+    // Buscando mientras se eligen grupos (móvil en vertical): se busca en todos
+    const picking = state.picking && !wide() && hasGroups();
+    document.body.classList.toggle('picking', picking && !q);
+    const g = picking ? ALL : state.group;
     state.filtered = state.items.filter(it =>
-      (inMine || state.group === ALL || it.group === state.group) && (!q || norm(it.name).includes(q)));
+      (inMine || g === ALL || it.group === g) && (!q || norm(it.name).includes(q)));
     if (state.items.length && !state.filtered.length) message('Nada coincide con «' + state.query + '».');
     else if (state.items.length) hideMessage();
     vspacer.style.height = state.filtered.length * rowH() + 'px';
@@ -414,8 +453,10 @@
     try {
       const episodes = await Sources.loadXtreamEpisodes(s, it);
       state.prevGroup = state.group;
+      state.prevPicking = state.picking;
       state.series = { item: it, episodes };
       state.group = ALL;
+      state.picking = true;
       closeSearch();
       await load();
       vlist.scrollTop = 0;
@@ -527,7 +568,7 @@
       li.onclick = () => {
         closeSheets();
         state.data.lastSourceId = s.id;
-        state.series = null; state.group = ALL;
+        state.series = null; state.group = ALL; state.picking = true;
         if (state.tab === 'mine') state.tab = 'live';
         save();
         load();
@@ -629,7 +670,7 @@
     if (i >= 0) state.data.sources[i] = src; else state.data.sources.push(src);
     state.cache.delete(src.id);
     state.data.lastSourceId = src.id;
-    state.series = null; state.group = ALL;
+    state.series = null; state.group = ALL; state.picking = true;
     if (state.tab === 'mine') state.tab = 'live';
     save();
     closeSheets();
@@ -651,7 +692,7 @@
         if (state.data.lastSourceId === s.id) state.data.lastSourceId = null;
         rebuildFavKeys();
         save();
-        state.series = null; state.group = ALL;
+        state.series = null; state.group = ALL; state.picking = true;
         load();
         toast('Lista borrada');
       } },

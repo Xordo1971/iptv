@@ -9,6 +9,7 @@
   const AppPlugin = plugin('App');
   const Vlc = plugin('VlcPlayer');
   const Apk = plugin('ApkUpdater');
+  const NetFile = plugin('NetFile');
   const Http = isNative ? cap.CapacitorHttp : null;
 
   const REPO = 'Xordo1971/iptv';
@@ -19,12 +20,27 @@
   let settings = { ...DEFAULT_DATA.settings };
   const ua = () => settings.userAgent || '';
 
+  const errMsgOf = e => String((e && (e.errorMessage || e.message)) || e);
+
   // ---------- Red (nativa: sin CORS y con el User-Agent elegido) ----------
   async function httpGet(url, responseType = 'text') {
     if (!Http) {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return responseType === 'text' ? r.text() : r.arrayBuffer();
+    }
+    // Se descarga a un archivo y se lee desde ahí: las listas de películas y series pueden ocupar
+    // decenas de MB y no caben por el puente nativo. El User-Agent por defecto es el del navegador,
+    // como en el escritorio (algunos proveedores rechazan los de librerías).
+    try {
+      const f = await NetFile.get({ url, userAgent: ua() || navigator.userAgent.replace(/; wv\)/, ')') });
+      try {
+        const r = await fetch(Capacitor.convertFileSrc('file://' + f.path));
+        if (!r.ok) throw new Error('no se pudo leer la descarga');
+        return responseType === 'text' ? await r.text() : await r.arrayBuffer();
+      } finally { NetFile.remove({ path: f.path }).catch(() => { }); }
+    } catch (e) {
+      if (!/not implemented|UNIMPLEMENTED/i.test(errMsgOf(e))) throw new Error(errMsgOf(e));
     }
     const headers = ua() ? { 'User-Agent': ua() } : {};
     const r = await Http.get({ url, headers, responseType, connectTimeout: 20000, readTimeout: 90000 });

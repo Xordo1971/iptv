@@ -28,13 +28,16 @@
     <button id="updateBtn" class="btn primary small">Actualizar</button>
   </div>
 
-  <nav id="chips" class="chips"></nav>
-
   <main id="content">
+    <!-- Columna de grupos (como en el escritorio). En el móvil en vertical ocupa toda la pantalla
+         hasta que eliges un grupo. -->
+    <aside id="groups" class="groups"><div id="groupList" class="group-list"></div></aside>
+    <div id="listPane" class="list-pane">
     <div id="message" class="message" hidden></div>
     <div id="vlist" class="vlist">
       <div id="vspacer"></div>
       <div id="vrows"></div>
+    </div>
     </div>
   </main>
 
