@@ -28,7 +28,12 @@ try {
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id === 1) res(d.result); };
     ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   });
-  await sleep(2000);
+  // Esperar a que la interfaz haya cargado del todo (scripts incluidos); en Windows puede tardar.
+  for (let i = 0; i < 60; i++) {
+    const r0 = await evaluate(`document.readyState === 'complete' && typeof mpegts !== 'undefined' && !!document.getElementById('listMessage').textContent`);
+    if (r0.result && r0.result.value) break;
+    await sleep(500);
+  }
   const r = await evaluate(`(async () => ({
     title: document.title,
     hls: typeof Hls !== 'undefined' && Hls.isSupported(),

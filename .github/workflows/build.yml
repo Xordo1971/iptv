@@ -1,14 +1,13 @@
 name: Compilar IPTV
 
 # Compila Mac (Apple Silicon e Intel) y Windows, prueba cada app empaquetada y,
-# al subir una etiqueta de versión (v1.0.5…) o un cambio de "version" en package.json a main,
-# publica todos los instaladores en una Release (si esa versión aún no existe, crea también la etiqueta).
+# con cada cambio en main publica todos los instaladores en una Release si su "version" de package.json
+# aún no está publicada (y crea también la etiqueta). Si ya lo está, solo compila y prueba.
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['package.json', '.github/workflows/build.yml']
 
 jobs:
   mac:
