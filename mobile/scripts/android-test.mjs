@@ -27,7 +27,7 @@ const log = (...a) => writeAll(1, a.join(' ') + '\n');
 const logErr = (...a) => writeAll(2, a.join(' ') + '\n');
 fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 180000 });
 function dumpShots() {
   // Las capturas también van al registro (en base64), para poder verlas sin descargar nada
   for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png')).sort()) {
@@ -132,6 +132,8 @@ async function devtools() {
   ws.onmessage = m => { const d = JSON.parse(m.data); if (pending.has(d.id)) { pending.get(d.id)(d.result); pending.delete(d.id); } };
   const evaluate = expression => new Promise(r => {
     const my = ++id;
+    const t = setTimeout(() => fail('la interfaz no responde (' + expression.slice(0, 80) + ')'), 120000);
+    const r0 = r; r = v => { clearTimeout(t); r0(v); };
     pending.set(my, res => r(res && res.result ? res.result.value : undefined));
     ws.send(JSON.stringify({ id: my, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   });
