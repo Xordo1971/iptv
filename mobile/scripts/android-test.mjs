@@ -12,11 +12,14 @@ import path from 'path';
 
 const [debugApk, releaseApk, mediaDir, shots] = process.argv.slice(2);
 const PKG = 'es.pacofrade.simpleiptv';
+// Escritura directa: con process.exit() se perdería lo que quede en el búfer de la salida
+const log = (...a) => fs.writeSync(1, a.join(' ') + '\n');
+const logErr = (...a) => fs.writeSync(2, a.join(' ') + '\n');
 fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const fail = msg => { console.error('PRUEBA ANDROID FALLIDA:', msg); try { fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d')); } catch { } process.exit(1); };
-const shot = name => { fs.writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); console.log('captura', name); };
+const fail = msg => { logErr('PRUEBA ANDROID FALLIDA:', msg); try { fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d')); } catch { } process.exit(1); };
+const shot = name => { fs.writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); log('captura', name); };
 async function waitLog(re, secs, what) {
   for (let i = 0; i < secs; i++) {
     const m = adb('logcat', '-d').match(re);
@@ -97,7 +100,7 @@ await start();
 dt = await devtools();
 let rows = 0;
 for (let i = 0; i < 20 && rows < 3; i++) { rows = await dt.evaluate(`document.querySelectorAll('.row').length`); if (rows < 3) await sleep(1000); }
-console.log('canales en la lista:', rows);
+log('canales en la lista:', rows);
 shot('2-lista');
 if (rows < 3) fail('no salen los canales de la lista');
 
@@ -127,7 +130,7 @@ adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
 await sleep(2500);
 const saved = await dt.evaluate(`api.loadData().then(d => ({ history: d.history.map(h => h.name), progress: Object.values(d.progress).map(p => [p.item && p.item.name, p.pos, p.dur]) }))`);
-console.log('guardado:', JSON.stringify(saved));
+log('guardado:', JSON.stringify(saved));
 shot('6-vuelta');
 dt.close();
 if (!saved || saved.history.length < 2) fail('no se guardó el historial');
@@ -142,10 +145,10 @@ shot('7-apk-final');
 server.close();
 // Las capturas también van al registro (en base64), para poder verlas sin descargar nada
 for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png')).sort()) {
-  console.log(`CAPTURA-INICIO ${f}`);
+  log(`CAPTURA-INICIO ${f}`);
   const b64 = fs.readFileSync(path.join(shots, f)).toString('base64');
-  for (let i = 0; i < b64.length; i += 4000) console.log('CAPTURA ' + b64.slice(i, i + 4000));
-  console.log(`CAPTURA-FIN ${f}`);
+  for (let i = 0; i < b64.length; i += 4000) log('CAPTURA ' + b64.slice(i, i + 4000));
+  log(`CAPTURA-FIN ${f}`);
 }
-console.log('PRUEBA ANDROID SUPERADA');
+log('PRUEBA ANDROID SUPERADA');
 process.exit(0);
