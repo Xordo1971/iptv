@@ -240,6 +240,8 @@ jobs:
             echo "La versión $TAG ya está publicada; no se crea otra."
             exit 0
           fi
+          # Sin el APK firmado no se publica: una vez creada la Release ya no se le añadiría
+          ls salida/*.apk >/dev/null 2>&1 || { echo "::error::Falta el APK firmado de Android (secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASSWORD)."; exit 1; }
           gh release create "$TAG" salida/* --target "$GITHUB_SHA" \
             --title "IPTV ${TAG#v}" \
             --notes-file .github/release-notes.md

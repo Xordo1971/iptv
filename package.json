@@ -1,7 +1,7 @@
 {
   "name": "iptv",
   "productName": "SimpleIPTV",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Reproductor IPTV para Windows y Mac: listas M3U, Xtream Codes y guía EPG",
   "main": "main.js",
   "scripts": {
