@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob: data:; connect-src *; worker-src 'self' blob:">
-  <title>IPTV</title>
+  <title>SimpleIPTV</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div id="app">
     <aside id="sidebar">
-      <div class="brand"><img class="brand-icon" src="../assets/icon.png" alt="">IPTV</div>
+      <button id="brandBtn" class="brand" title="Acerca de SimpleIPTV"><img class="brand-icon" src="../assets/icon.png" alt=""><span>Simple<b>IPTV</b></span></button>
       <nav class="side-nav">
         <button class="nav-item" data-view="continue"><span class="ico">▶</span>Seguir viendo<span id="continueCount" class="nav-count" hidden></span></button>
         <button class="nav-item" data-view="favorites"><span class="ico">★</span>Favoritos</button>
@@ -21,12 +21,19 @@
         <button id="addSourceBtn" class="icon-btn" title="Añadir lista">＋</button>
       </div>
       <ul id="sourceList" class="source-list"></ul>
+      <div id="updateBar" class="update-bar" hidden>
+        <div id="updateText" class="u-text"></div>
+        <div class="u-track"><div id="updateFill" class="u-fill"></div></div>
+        <button id="updateBtn" class="btn primary u-btn" hidden>Reiniciar ahora</button>
+      </div>
       <button id="settingsBtn" class="nav-item settings"><span class="ico">⚙</span>Ajustes</button>
+      <div class="col-resizer" data-col="1" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
     </aside>
 
     <section id="groupsCol">
       <div id="tabs" class="tabs"></div>
       <ul id="groupList" class="group-list"></ul>
+      <div class="col-resizer" data-col="2" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
     </section>
 
     <section id="listCol">
@@ -40,6 +47,7 @@
         <div id="vspacer"></div>
         <div id="vrows"></div>
       </div>
+      <div class="col-resizer" data-col="3" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
     </section>
 
     <main id="playerCol">
@@ -129,6 +137,9 @@
         </select>
       </label>
       <label class="check"><input type="checkbox" name="compatAlways"><span>Usar siempre el modo compatible (FFmpeg)<em>Más lento al cambiar de canal, pero lo reproduce casi todo. Si no, se activa solo cuando hace falta.</em></span></label>
+      <div class="field"><span>Actualizaciones</span>
+        <div class="row"><span id="updateInfo" class="update-info">Se buscan solas al abrir la app.</span><button type="button" class="btn" id="updateCheckBtn">Buscar ahora</button></div>
+      </div>
       <label class="field"><span>Ruta de VLC <em>opcional; solo como alternativa externa</em></span><input name="vlcPath" placeholder="Se busca sola en la ubicación habitual"></label>
       <div class="dlg-actions">
         <button value="cancel" class="btn" formnovalidate>Cancelar</button>
@@ -145,5 +156,6 @@
   <script src="epg.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
+  <script src="layout.js"></script>
 </body>
 </html>

@@ -43,17 +43,33 @@ jobs:
       - name: Probar la app empaquetada
         if: matrix.arch == 'arm64'
         run: |
-          APP="dist/mac-arm64/IPTV.app"
+          APP="dist/mac-arm64/SimpleIPTV.app"
           FF="$APP/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg"
           "$FF" -hide_banner -version | head -1
           "$FF" -hide_banner -loglevel error -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440 \
             -t 10 -c:v mpeg2video -c:a ac3 -f mpegts "$RUNNER_TEMP/prueba.ts"
           codesign --verify --deep --verbose=1 "$APP"
-          node scripts/smoke.mjs "$APP/Contents/MacOS/IPTV" "$RUNNER_TEMP/prueba.ts"
+          node scripts/smoke.mjs "$APP/Contents/MacOS/SimpleIPTV" "$RUNNER_TEMP/prueba.ts"
+          # Las contraseñas se cifran con la clave «IPTV Safe Storage» del llavero, la misma que usaban las
+          # versiones llamadas «IPTV»: si cambiara, las contraseñas guardadas en el Mac dejarían de leerse.
+          security find-generic-password -s "IPTV Safe Storage" >/dev/null || {
+            echo "No está la clave «IPTV Safe Storage» en el llavero:"; security dump-keychain | grep -i "safe storage" || true; exit 1; }
+
+      - name: Probar la actualización automática
+        if: matrix.arch == 'arm64'
+        run: |
+          # La app «antigua» se llama IPTV.app; tras actualizar debe quedar SimpleIPTV.app en su lugar.
+          D="$RUNNER_TEMP/Aplicaciones"; mkdir -p "$D"
+          ditto dist/mac-arm64/SimpleIPTV.app "$D/IPTV.app"
+          ZIP=$(ls dist/*-mac-arm64.zip)
+          node scripts/update-test.mjs --exe "$D/IPTV.app/Contents/MacOS/SimpleIPTV" --asset "$ZIP" \
+            --name SimpleIPTV-9.9.9-mac-arm64.zip --expect "$D/SimpleIPTV.app/Contents/MacOS/SimpleIPTV" --gone "$D/IPTV.app"
+          codesign --verify --deep --verbose=1 "$D/SimpleIPTV.app"
+          node scripts/smoke.mjs "$D/SimpleIPTV.app/Contents/MacOS/SimpleIPTV" "$RUNNER_TEMP/prueba.ts"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-mac-${{ matrix.arch }}
+          name: SimpleIPTV-mac-${{ matrix.arch }}
           path: |
             dist/*.dmg
             dist/*.zip
@@ -83,11 +99,26 @@ jobs:
           "$FF" -hide_banner -version | head -1
           "$FF" -hide_banner -loglevel error -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440 \
             -t 10 -c:v mpeg2video -c:a ac3 -f mpegts "$RUNNER_TEMP/prueba.ts"
-          node scripts/smoke.mjs "dist/win-unpacked/IPTV.exe" "$RUNNER_TEMP/prueba.ts"
+          node scripts/smoke.mjs "dist/win-unpacked/SimpleIPTV.exe" "$RUNNER_TEMP/prueba.ts"
+
+      - name: Probar la instalación y la actualización automática
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\*Setup*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter SimpleIPTV.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'El instalador no dejó SimpleIPTV.exe' }
+          Write-Host "Instalada en $($exe.FullName)"
+          # Se borra un archivo de la instalación: si la actualización se instala, vuelve a aparecer.
+          $marker = Join-Path $exe.DirectoryName 'LICENSES.chromium.html'
+          node scripts/update-test.mjs --exe $exe.FullName --asset $setup.FullName --name SimpleIPTV-Setup-9.9.9.exe --expect $marker --remove $marker
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/smoke.mjs $exe.FullName "$env:RUNNER_TEMP\prueba.ts"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-windows
+          name: SimpleIPTV-windows
           path: dist/*.exe
           if-no-files-found: error
 

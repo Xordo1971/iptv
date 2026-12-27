@@ -1,7 +1,7 @@
 {
   "name": "iptv",
-  "productName": "IPTV",
-  "version": "1.0.6",
+  "productName": "SimpleIPTV",
+  "version": "1.1.0",
   "description": "Reproductor IPTV para Windows y Mac: listas M3U, Xtream Codes y guía EPG",
   "main": "main.js",
   "scripts": {
@@ -9,14 +9,15 @@
     "dist": "electron-builder --win portable nsis",
     "dist:mac": "electron-builder --mac"
   },
-  "author": "Paco",
+  "author": "Paco Frade",
   "license": "ISC",
   "type": "commonjs",
   "build": {
     "appId": "local.paco.iptv",
-    "productName": "IPTV",
+    "productName": "SimpleIPTV",
     "files": [
       "main.js",
+      "updater.js",
       "preload.js",
       "renderer/**",
       "assets/**",
@@ -42,7 +43,7 @@
       ]
     },
     "dmg": {
-      "title": "IPTV ${version}"
+      "title": "SimpleIPTV ${version}"
     },
     "win": {
       "icon": "assets/icon.ico",
@@ -59,7 +60,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "installerIcon": "assets/icon.ico",
-      "uninstallerIcon": "assets/icon.ico"
+      "uninstallerIcon": "assets/icon.ico",
+      "shortcutName": "SimpleIPTV"
     }
   },
   "devDependencies": {

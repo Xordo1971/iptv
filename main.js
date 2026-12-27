@@ -7,6 +7,13 @@ const zlib = require('zlib');
 const { spawn } = require('child_process');
 const http = require('http');
 const crypto = require('crypto');
+const updater = require('./updater');
+
+// La app se llama SimpleIPTV, pero por dentro conserva el nombre «IPTV»: de él dependen la carpeta de
+// datos (listas, favoritos, progreso) y, en Mac, la clave del llavero con la que se cifran las contraseñas.
+// Así, al pasar de «IPTV» a «SimpleIPTV» no se pierde nada.
+app.setName('IPTV');
+const APP_TITLE = 'SimpleIPTV';
 
 const DEFAULT_DATA = {
   sources: [],
@@ -301,17 +308,42 @@ function setupNetwork() {
   });
 }
 
+// ---------- Pantalla de arranque (también «Acerca de») ----------
+let splash = null;
+function openSplash(about = false) {
+  if (splash && !splash.isDestroyed()) { splash.focus(); return splash; }
+  splash = new BrowserWindow({
+    width: 640, height: 404, frame: false, transparent: true, resizable: false, movable: true,
+    alwaysOnTop: !about, skipTaskbar: !about, show: false, hasShadow: true, center: true,
+    backgroundColor: '#00000000', title: APP_TITLE, fullscreenable: false, minimizable: false, maximizable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  if (!IS_MAC) splash.removeMenu();
+  splash.loadFile(path.join(__dirname, 'renderer', 'splash.html'), { query: { v: app.getVersion(), about: about ? '1' : '' } });
+  splash.once('ready-to-show', () => splash && !splash.isDestroyed() && splash.show());
+  splash.on('closed', () => { splash = null; });
+  return splash;
+}
+function splashStatus(text) {
+  if (splash && !splash.isDestroyed()) splash.webContents.send('splash:status', text);
+}
+
+let mainWin = null;
 function createWindow() {
+  const hidden = !!process.env.IPTV_HIDDEN;
+  const showSplash = !hidden && !process.env.IPTV_NO_SPLASH;
+  if (showSplash) openSplash(false);
+  const shownAt = Date.now();
   const win = new BrowserWindow({
     width: 1400,
     height: 860,
     minWidth: 960,
     minHeight: 600,
     backgroundColor: '#0f1115',
-    title: 'IPTV',
+    title: APP_TITLE,
     ...(IS_MAC ? {} : { icon: path.join(__dirname, 'assets', 'icon.ico') }), // en Mac el icono va en el .app
     autoHideMenuBar: true,
-    show: !process.env.IPTV_HIDDEN, // solo para pruebas automáticas
+    show: false, // se muestra cuando ha cargado (tras la pantalla de arranque)
     webPreferences: {
       backgroundThrottling: !process.env.IPTV_HIDDEN,
       preload: path.join(__dirname, 'preload.js'),
@@ -322,7 +354,23 @@ function createWindow() {
   });
   // En Windows no hace falta menú. En Mac sí: sin él no funcionan Cmd+Q, Cmd+C/V ni Cmd+W.
   if (!IS_MAC) win.removeMenu();
+  mainWin = win;
+  win.on('closed', () => {
+    if (mainWin === win) mainWin = null;
+    if (!IS_MAC) app.quit(); // cerrar la ventana principal cierra la app aunque esté abierto «Acerca de»
+  });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once('ready-to-show', () => {
+    if (hidden) return; // pruebas automáticas: la ventana se queda oculta
+    if (!showSplash || !splash) return win.show();
+    splashStatus('Listo');
+    // La animación de arranque dura al menos 2,6 s; luego se desvanece sobre la ventana principal.
+    setTimeout(() => {
+      win.show();
+      if (splash && !splash.isDestroyed()) splash.webContents.send('splash:fade');
+      setTimeout(() => { if (splash && !splash.isDestroyed()) splash.close(); }, 450);
+    }, Math.max(0, 2600 - (Date.now() - shownAt)));
+  });
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F12' || (IS_MAC && input.meta && input.alt && input.key.toLowerCase() === 'i')) win.webContents.toggleDevTools();
@@ -337,14 +385,28 @@ function createWindow() {
 if (process.env.IPTV_PROFILE) app.setPath('userData', process.env.IPTV_PROFILE);
 
 // Quita "Electron/x.y" del User-Agent por defecto: algunos proveedores lo bloquean.
-app.userAgentFallback = app.userAgentFallback.replace(/\s*Electron\/\S+/, '').replace(/\s*iptv\/\S+/i, '');
+app.userAgentFallback = app.userAgentFallback.replace(/\s*Electron\/\S+/, '').replace(/\s*(simple)?iptv\/\S+/i, '');
 
 app.whenReady().then(() => {
   loadData();
   setupNetwork();
   if (IS_MAC) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { role: 'appMenu', label: 'IPTV' },
+      {
+        label: APP_TITLE,
+        submenu: [
+          { label: `Acerca de ${APP_TITLE}`, click: () => openSplash(true) },
+          { label: 'Buscar actualizaciones…', click: () => updater.check({ manual: true }) },
+          { type: 'separator' },
+          { role: 'services', label: 'Servicios' },
+          { type: 'separator' },
+          { role: 'hide', label: `Ocultar ${APP_TITLE}` },
+          { role: 'hideOthers', label: 'Ocultar otros' },
+          { role: 'unhide', label: 'Mostrar todo' },
+          { type: 'separator' },
+          { role: 'quit', label: `Salir de ${APP_TITLE}` },
+        ],
+      },
       { role: 'editMenu', label: 'Edición' },
       {
         label: 'Ver',
@@ -361,6 +423,12 @@ app.whenReady().then(() => {
   }
 
   ipcMain.handle('app:version', () => app.getVersion());
+  ipcMain.handle('app:about', () => { openSplash(true); });
+  ipcMain.handle('splash:close', e => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.close(); });
+  ipcMain.handle('update:state', () => updater.getState());
+  ipcMain.handle('update:check', () => updater.check({ manual: true }));
+  ipcMain.handle('update:restart', () => { if (updater.install({ relaunch: true })) app.quit(); });
+  updater.onChange(st => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('update:state', st); });
   ipcMain.handle('data:load', () => loadData());
   ipcMain.handle('data:save', (_e, data) => saveData(data));
   ipcMain.handle('net:text', (_e, target) => readSource(target));
@@ -388,8 +456,14 @@ app.whenReady().then(() => {
   });
 
   createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  app.on('activate', () => { if (!mainWin) createWindow(); });
+  // Buscar actualizaciones al abrir (y cada 6 horas si la app se queda abierta)
+  setTimeout(() => updater.check(), 4000);
+  setInterval(() => updater.check(), 6 * 3600e3);
 });
+
+// Si hay una versión descargada, se instala al cerrar la app (sin volver a abrirla).
+app.on('will-quit', () => { if (updater.hasPending()) updater.install({ relaunch: false }); });
 
 app.on('window-all-closed', () => { stopCompat(); if (process.platform !== 'darwin') app.quit(); });
 app.on('before-quit', stopCompat);

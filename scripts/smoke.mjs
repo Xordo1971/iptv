@@ -35,6 +35,14 @@ try {
     mpegts: typeof mpegts !== 'undefined' && mpegts.getFeatureList().mseLivePlayback,
     version: await api.version(),
     welcome: document.getElementById('listMessage').textContent,
+    // Guardar una contraseña y volver a leerla (cifrado con el llavero de Mac / DPAPI de Windows)
+    crypt: await (async () => {
+      const d = await api.loadData();
+      await api.saveData({ ...d, sources: [{ id: 'prueba', name: 'Prueba', type: 'xtream', server: 'http://x', user: 'u', pass: 'secreto' }] });
+      const back = await api.loadData();
+      await api.saveData(d);
+      return back.sources[0] && back.sources[0].pass === 'secreto';
+    })(),
     compat: await api.compatPrepare(${JSON.stringify(sample)}, { live: false }).then(i => ({ video: i.video, audio: i.audio, duration: i.duration, transcodeVideo: i.transcodeVideo })).catch(e => 'ERROR: ' + e.message),
     // Reproducir de verdad (película y directo): FFmpeg tiene que aceptar todas las opciones y entregar datos.
     stream: await (async () => {
@@ -57,7 +65,7 @@ try {
   }))()`);
   const v = r.result && r.result.value;
   console.log(JSON.stringify(v || r, null, 2));
-  ok = !!(v && v.hls && v.mpegts && v.compat && v.compat.video === 'mpeg2video' && v.compat.audio === 'ac3' && v.compat.transcodeVideo
+  ok = !!(v && v.hls && v.mpegts && v.crypt && v.compat && v.compat.video === 'mpeg2video' && v.compat.audio === 'ac3' && v.compat.transcodeVideo
     && /^OK/.test(v.stream.vod) && /^OK/.test(v.stream.live));
   ws.close();
 } catch (e) {

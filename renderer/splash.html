@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+  <title>SimpleIPTV</title>
+  <link rel="stylesheet" href="splash.css">
+</head>
+<body>
+  <!-- Pantalla de arranque animada (al estilo de SimpleDAW):
+       1. Las dos mitades del logotipo entran desde los lados (azul y negra).
+       2. Las ondas de la señal de la tele cobran vida.
+       3. Abajo, una onda de barras azules, la línea de progreso y el estado.
+       4. Al terminar, se desvanece sobre la ventana principal.
+       También sirve de ventana «Acerca de» (?about=1): se cierra al hacer clic o pulsar Esc. -->
+  <div id="card">
+    <div id="logo">
+      <div id="left" class="half">
+        <svg viewBox="0 0 300 300" aria-label="SimpleIPTV">
+          <text x="34" y="128" class="t-simple" textLength="232" lengthAdjust="spacingAndGlyphs">SIMPLE</text>
+          <text x="30" y="262" class="t-iptv" textLength="240" lengthAdjust="spacingAndGlyphs">IPTV</text>
+        </svg>
+      </div>
+      <div id="right" class="half">
+        <svg viewBox="0 0 300 300">
+          <g id="waves" fill="none" stroke-linecap="round">
+            <path id="w1" d="M127 104 A 32 32 0 0 1 173 104" />
+            <path id="w2" d="M108 86 A 58 58 0 0 1 192 86" />
+            <path id="w3" d="M89 68 A 84 84 0 0 1 211 68" />
+          </g>
+          <rect x="52" y="124" width="196" height="124" rx="22" class="tv" />
+          <path d="M136 124 Q150 108 164 124" class="tv" />
+          <path id="play" d="M132 160 L132 212 Q132 220 139 216 L180 192 Q186 186 180 182 L139 156 Q132 152 132 160 Z" />
+        </svg>
+      </div>
+    </div>
+    <canvas id="wave" width="1200" height="68"></canvas>
+    <div id="progress"></div>
+    <div id="status">Iniciando…</div>
+    <div id="credit">Creado por Paco Frade &nbsp;·&nbsp; <span id="version"></span></div>
+  </div>
+  <script src="splash.js"></script>
+</body>
+</html>

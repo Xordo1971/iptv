@@ -12,4 +12,12 @@ contextBridge.exposeInMainWorld('api', {
   compatLastError: token => ipcRenderer.invoke('compat:lastError', token),
   vlcAvailable: () => ipcRenderer.invoke('vlc:available'),
   openInVlc: (url, title) => ipcRenderer.invoke('vlc:open', url, title),
+  about: () => ipcRenderer.invoke('app:about'),
+  updateState: () => ipcRenderer.invoke('update:state'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateRestart: () => ipcRenderer.invoke('update:restart'),
+  onUpdate: fn => ipcRenderer.on('update:state', (_e, st) => fn(st)),
+  // Pantalla de arranque
+  splashClose: () => ipcRenderer.invoke('splash:close'),
+  onSplash: (event, fn) => ipcRenderer.on('splash:' + event, (_e, v) => fn(v)),
 });
